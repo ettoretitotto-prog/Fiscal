@@ -89,6 +89,21 @@ const codeBox = (code: string, qrUrl: string) => `
 <div style="font-size:28px;font-weight:800;letter-spacing:3px;font-family:Menlo,Consolas,monospace">${esc(code)}</div>
 </td></tr></table>`;
 
+/** Riquadro sconto ben visibile, accanto al QR da mostrare in cassa. */
+const discountBox = (discountText: string) => discountText ? `
+<table role="presentation" cellspacing="0" cellpadding="0" style="margin:16px 0 0;width:100%"><tr>
+<td style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:14px 16px">
+<div style="font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#b91c1c">Uno sconto per te</div>
+<div style="font-size:17px;font-weight:700;margin-top:4px;color:#1c1917">${nl2br(discountText)}</div>
+<div style="font-size:13px;margin-top:4px;color:#57534e">Mostra in cassa lo stesso QR o codice qui sotto.</div>
+</td></tr></table>` : "";
+
+const rulesLine = (exchangeRules: string) =>
+  exchangeRules ? `<p style="margin:12px 0 0;font-size:14px"><strong>Regole di cambio:</strong> ${nl2br(exchangeRules)}</p>` : "";
+
+const textExtras = (d: { discountText: string; exchangeRules: string }) =>
+  `${d.discountText ? `UNO SCONTO PER TE: ${d.discountText} (mostra in cassa lo stesso codice)\n` : ""}${d.exchangeRules ? `Regole di cambio: ${d.exchangeRules}\n` : ""}`;
+
 export interface ProofMailData {
   shopName: string;
   shopAddress: string;
@@ -142,14 +157,17 @@ export function giftMail(d: ProofMailData & { fromName: string; message: string 
   const html = layout(subject, `
 <h1 style="font-size:22px;margin:0 0 8px">${who} ti ha fatto un regalo!</h1>
 ${d.message ? `<p style="margin:0 0 16px;padding:12px 16px;background:#f5f5f4;border-radius:12px;font-style:italic">“${nl2br(d.message)}”</p>` : ""}
-<p style="margin:0 0 4px">Acquistato da <strong>${esc(d.shopName)}</strong> il ${esc(d.purchaseDate)}.</p>
-<p style="margin:0 0 20px;color:#57534e">Se vuoi cambiarlo, con questa prova d'acquisto puoi farlo in negozio.</p>
-<p style="margin:0 0 8px">${button(d.giftUrl, "Apri la prova d'acquisto regalo")}</p>
+<p style="margin:0 0 4px"><strong>${esc(d.description)}</strong></p>
+<p style="margin:0 0 4px">Acquistato da <strong>${esc(d.shopName)}</strong>${d.shopAddress ? ` (${esc(d.shopAddress)})` : ""} il ${esc(d.purchaseDate)}.</p>
+<p style="margin:0 0 4px;color:#57534e">Se vuoi cambiarlo, con questa prova d'acquisto puoi farlo in negozio.</p>
+${rulesLine(d.exchangeRules)}
+${discountBox(d.discountText)}
 ${codeBox(d.code, d.qrUrl)}
+<p style="margin:0 0 8px">${button(d.giftUrl, "Apri la prova d'acquisto regalo")}</p>
 `, "Il tuo indirizzo email è stato inserito da chi ti ha fatto il regalo ed è usato solo per consegnartelo, mai per marketing.");
   const text = `${d.fromName || "Qualcuno"} ti ha fatto un regalo!
-${d.message ? `"${d.message}"\n` : ""}Acquistato da ${d.shopName} il ${d.purchaseDate}.
-Apri la prova d'acquisto regalo: ${d.giftUrl}
+${d.message ? `"${d.message}"\n` : ""}${d.description} – acquistato da ${d.shopName} il ${d.purchaseDate}.
+${textExtras(d)}Apri la prova d'acquisto regalo: ${d.giftUrl}
 Codice da mostrare in cassa: ${d.code}
 
 Il tuo indirizzo è usato solo per consegnarti il regalo, mai per marketing.`;
@@ -163,15 +181,14 @@ export function savedMail(d: ProofMailData) {
 <h1 style="font-size:22px;margin:0 0 8px">Regalo salvato ✓</h1>
 <p style="margin:0 0 4px"><strong>${esc(d.description)}</strong></p>
 <p style="margin:0 0 16px;color:#57534e">${esc(d.shopName)}${d.shopAddress ? ` · ${esc(d.shopAddress)}` : ""} · acquistato il ${esc(d.purchaseDate)}</p>
-${d.exchangeRules ? `<p style="margin:0 0 8px;font-size:14px"><strong>Cambio:</strong> ${nl2br(d.exchangeRules)}</p>` : ""}
-${d.discountText ? `<p style="margin:0 0 16px;font-size:14px"><strong>Per te:</strong> ${nl2br(d.discountText)}</p>` : ""}
-<p style="margin:0 0 8px">${button(d.giftUrl, "Apri la prova d'acquisto regalo")}</p>
+${rulesLine(d.exchangeRules)}
+${discountBox(d.discountText)}
 ${codeBox(d.code, d.qrUrl)}
+<p style="margin:0 0 8px">${button(d.giftUrl, "Apri la prova d'acquisto regalo")}</p>
 `, "Hai ricevuto questa email perché hai salvato una prova d'acquisto regalo con Fiscal.");
   const text = `Regalo salvato: ${d.description}
 ${d.shopName} – acquistato il ${d.purchaseDate}
-${d.exchangeRules ? `Cambio: ${d.exchangeRules}\n` : ""}${d.discountText ? `Per te: ${d.discountText}\n` : ""}
-Apri: ${d.giftUrl}
+${textExtras(d)}Apri: ${d.giftUrl}
 Codice da mostrare in cassa: ${d.code}`;
   return { subject, html, text };
 }
