@@ -71,7 +71,7 @@ function layout(title: string, inner: string, footer: string): string {
 <body style="margin:0;background:#f5f5f4;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1c1917">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f5f5f4"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden">
-<tr><td style="background:#14532d;color:#ffffff;padding:18px 24px;font-size:18px;font-weight:700">🎁 Fiscal</td></tr>
+<tr><td style="background:#14532d;color:#ffffff;padding:18px 24px;font-size:18px;font-weight:700">Fiscal <span style="font-weight:400;opacity:.85">· prova d'acquisto</span></td></tr>
 <tr><td style="padding:24px">${inner}</td></tr>
 <tr><td style="padding:16px 24px;background:#fafaf9;color:#78716c;font-size:12px;line-height:1.5">${footer}
 <br><a href="${baseUrl()}/privacy" style="color:#78716c">Informativa privacy</a></td></tr>
@@ -93,7 +93,7 @@ const codeBox = (code: string, qrUrl: string) => `
 const discountBox = (discountText: string) => discountText ? `
 <table role="presentation" cellspacing="0" cellpadding="0" style="margin:16px 0 0;width:100%"><tr>
 <td style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:14px 16px">
-<div style="font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#b91c1c">Uno sconto per te</div>
+<div style="font-size:13px;font-weight:700;color:#b91c1c">Offerta del negozio per te</div>
 <div style="font-size:17px;font-weight:700;margin-top:4px;color:#1c1917">${nl2br(discountText)}</div>
 <div style="font-size:13px;margin-top:4px;color:#57534e">Mostra in cassa lo stesso QR o codice qui sotto.</div>
 </td></tr></table>` : "";
@@ -101,8 +101,11 @@ const discountBox = (discountText: string) => discountText ? `
 const rulesLine = (exchangeRules: string) =>
   exchangeRules ? `<p style="margin:12px 0 0;font-size:14px"><strong>Regole di cambio:</strong> ${nl2br(exchangeRules)}</p>` : "";
 
+/** Oggetti sobri e specifici: niente emoji, maiuscole o frasi da promozione (meno spam). */
+const short = (s: string, n = 40) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+
 const textExtras = (d: { discountText: string; exchangeRules: string }) =>
-  `${d.discountText ? `UNO SCONTO PER TE: ${d.discountText} (mostra in cassa lo stesso codice)\n` : ""}${d.exchangeRules ? `Regole di cambio: ${d.exchangeRules}\n` : ""}`;
+  `${d.discountText ? `Offerta del negozio: ${d.discountText} (mostra in cassa lo stesso codice)\n` : ""}${d.exchangeRules ? `Regole di cambio: ${d.exchangeRules}\n` : ""}`;
 
 export interface ProofMailData {
   shopName: string;
@@ -120,7 +123,7 @@ export interface ProofMailData {
 
 /** Email a chi regala: (a) la sua copia con la foto, (b) la versione regalo. */
 export function buyerMail(d: ProofMailData) {
-  const subject = `La tua prova d'acquisto regalo · ${d.shopName}`;
+  const subject = `Prova d'acquisto regalo: ${short(d.description)} – ${d.shopName}`;
   const html = layout(subject, `
 <h1 style="font-size:22px;margin:0 0 8px">Ecco la tua prova d'acquisto regalo</h1>
 <p style="margin:0 0 20px;color:#57534e">${esc(d.description)} · ${esc(d.shopName)} · ${esc(d.purchaseDate)}</p>
@@ -152,20 +155,22 @@ Codice da mostrare in cassa: ${d.code}
 
 /** Email al destinatario inviata da chi regala (solo consegna, mai marketing). */
 export function giftMail(d: ProofMailData & { fromName: string; message: string }) {
-  const who = d.fromName ? esc(d.fromName) : "Qualcuno";
-  const subject = `${d.fromName || "Qualcuno"} ti ha fatto un regalo 🎁`;
+  const who = d.fromName ? esc(d.fromName) : "";
+  const subject = d.fromName
+    ? `${short(d.fromName, 30)} ti ha inviato la prova d'acquisto di un regalo – ${d.shopName}`
+    : `Prova d'acquisto di un regalo acquistato da ${d.shopName}`;
   const html = layout(subject, `
-<h1 style="font-size:22px;margin:0 0 8px">${who} ti ha fatto un regalo!</h1>
+<h1 style="font-size:22px;margin:0 0 8px">${who ? `${who} ti ha fatto un regalo` : "Hai ricevuto un regalo"}</h1>
+<p style="margin:0 0 16px;color:#57534e">Questa è la prova d'acquisto: ti serve solo se vuoi cambiarlo in negozio.</p>
 ${d.message ? `<p style="margin:0 0 16px;padding:12px 16px;background:#f5f5f4;border-radius:12px;font-style:italic">“${nl2br(d.message)}”</p>` : ""}
 <p style="margin:0 0 4px"><strong>${esc(d.description)}</strong></p>
 <p style="margin:0 0 4px">Acquistato da <strong>${esc(d.shopName)}</strong>${d.shopAddress ? ` (${esc(d.shopAddress)})` : ""} il ${esc(d.purchaseDate)}.</p>
-<p style="margin:0 0 4px;color:#57534e">Se vuoi cambiarlo, con questa prova d'acquisto puoi farlo in negozio.</p>
 ${rulesLine(d.exchangeRules)}
 ${discountBox(d.discountText)}
 ${codeBox(d.code, d.qrUrl)}
 <p style="margin:0 0 8px">${button(d.giftUrl, "Apri la prova d'acquisto regalo")}</p>
 `, "Il tuo indirizzo email è stato inserito da chi ti ha fatto il regalo ed è usato solo per consegnartelo, mai per marketing.");
-  const text = `${d.fromName || "Qualcuno"} ti ha fatto un regalo!
+  const text = `${d.fromName ? `${d.fromName} ti ha fatto un regalo` : "Hai ricevuto un regalo"}. Questa è la prova d'acquisto: ti serve solo se vuoi cambiarlo in negozio.
 ${d.message ? `"${d.message}"\n` : ""}${d.description} – acquistato da ${d.shopName} il ${d.purchaseDate}.
 ${textExtras(d)}Apri la prova d'acquisto regalo: ${d.giftUrl}
 Codice da mostrare in cassa: ${d.code}
@@ -176,7 +181,7 @@ Il tuo indirizzo è usato solo per consegnarti il regalo, mai per marketing.`;
 
 /** Email al destinatario che ha salvato il regalo. */
 export function savedMail(d: ProofMailData) {
-  const subject = `Il tuo regalo da ${d.shopName} è salvato`;
+  const subject = `Prova d'acquisto salvata: ${short(d.description)} – ${d.shopName}`;
   const html = layout(subject, `
 <h1 style="font-size:22px;margin:0 0 8px">Regalo salvato ✓</h1>
 <p style="margin:0 0 4px"><strong>${esc(d.description)}</strong></p>
